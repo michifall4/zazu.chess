@@ -424,7 +424,7 @@ render();setupMainEngine();setupAnalysisEngine();
  <p class="muted">Los códigos tienen el formato de tres letras y dos números (por ejemplo, XFH37).</p>
  <div class="room-actions"><button class="btn" id="createRoomCode">Generar código</button><input id="joinRoomCode" maxlength="5" autocomplete="off" placeholder="ABC12" aria-label="Código de sala"><button class="btn secondary" id="joinRoom">Unirse</button></div>
  <div class="room-code-display" id="roomCodeDisplay" aria-live="polite">Aún no has generado un código.</div>
- <p class="profile-note">Las salas se sincronizan entre dispositivos con Firebase. Guarda primero tu configuración web en el analizador; después crea una sala y comparte el código. Ambos jugadores deben abrir esta misma página.</p>
+ <p class="profile-note">Las salas se sincronizan entre dispositivos con Firebase. Firebase ya viene configurado; crea una sala y comparte el código. Ambos jugadores deben abrir esta misma página.</p>
  <div class="profile-status" id="roomStatus" aria-live="polite"></div>
 </div>
 <div class="modal-actions"><button class="btn secondary" id="closeModal">Cerrar</button></div>
@@ -482,6 +482,8 @@ const modal=document.getElementById('accountModal');document.querySelectorAll('[
 
 // Estadísticas locales y salas online con Firebase Realtime Database.
 (function(){
+ const DEFAULT_FIREBASE_CONFIG={"apiKey":"AIzaSyBe37hy1khu8GItW5bolELDojbMNnw6cn0","authDomain":"zazu-chess.firebaseapp.com","databaseURL":"https://zazu-chess-default-rtdb.europe-west1.firebasedatabase.app","projectId":"zazu-chess","storageBucket":"zazu-chess.firebasestorage.app","messagingSenderId":"298062552262","appId":"1:298062552262:web:10d038968f0bd095340bc7","measurementId":"G-BPMTSQ2NB2"};
+ try{if(!localStorage.getItem('zazuFirebaseWebConfig'))localStorage.setItem('zazuFirebaseWebConfig',JSON.stringify(DEFAULT_FIREBASE_CONFIG));}catch(e){}
  const KEY='zazuChessStatsV1',PROFILE='zazuChessProfileV1';
  const defaults={games:0,wins:0,losses:0,draws:0,moves:0,brilliants:0,puzzles:0};
  function read(){try{return {...defaults,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){return {...defaults}}}
@@ -509,7 +511,7 @@ const modal=document.getElementById('accountModal');document.querySelectorAll('[
  function say(m){if(status)status.textContent=m}
  function config(){
   let c;try{c=JSON.parse(localStorage.getItem('zazuFirebaseWebConfig')||'null')}catch(e){}
-  if(!c||!c.apiKey||!c.projectId||!c.appId)throw Error('Primero pega tu firebaseConfig en el apartado del analizador y pulsa «Guardar conexión Firebase».');
+  if(!c||!c.apiKey||!c.projectId||!c.appId)throw Error('No se pudo cargar la configuración integrada de Firebase. Recarga la página e inténtalo de nuevo.');
   if(!c.databaseURL)c.databaseURL='https://zazu-chess-default-rtdb.europe-west1.firebasedatabase.app';
   return c;
  }
@@ -587,7 +589,8 @@ const modal=document.getElementById('accountModal');document.querySelectorAll('[
  if(!photo||!fenInput||!analyze||!startBtn)return;
  let previewUrl=null,visionModel=null;
  const START_FEN='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
- const savedConfig=localStorage.getItem('zazuFirebaseWebConfig');if(savedConfig&&configInput)configInput.value=savedConfig;
+ const DEFAULT_FIREBASE_CONFIG={"apiKey":"AIzaSyBe37hy1khu8GItW5bolELDojbMNnw6cn0","authDomain":"zazu-chess.firebaseapp.com","databaseURL":"https://zazu-chess-default-rtdb.europe-west1.firebasedatabase.app","projectId":"zazu-chess","storageBucket":"zazu-chess.firebasestorage.app","messagingSenderId":"298062552262","appId":"1:298062552262:web:10d038968f0bd095340bc7","measurementId":"G-BPMTSQ2NB2"};
+ const savedConfig=localStorage.getItem('zazuFirebaseWebConfig')||JSON.stringify(DEFAULT_FIREBASE_CONFIG);if(configInput)configInput.value=savedConfig;
  photo.addEventListener('change',async()=>{
   const f=photo.files&&photo.files[0];if(!f)return;result.hidden=true;
   const name=f.name.toLowerCase(),isImage=f.type.startsWith('image/')||/\.(png|jpe?g|webp|gif|bmp|heic)$/i.test(name);
@@ -595,7 +598,7 @@ const modal=document.getElementById('accountModal');document.querySelectorAll('[
   preview.hidden=true;if(f.size>2*1024*1024){status.textContent='El archivo supera 2 MB.';photo.value='';return;}
   try{const content=await f.text();let loaded='';if(/\.pgn$/i.test(name)||/\[Event\s|1\.\s/.test(content)){if(typeof Chess==='undefined')throw Error('No se pudo cargar el lector PGN.');const g=new Chess();if(g.load_pgn(content)===false)throw Error('No se pudo interpretar el PGN.');loaded=g.fen();}else{const c=content.trim().replace(/^FEN\s*:\s*/i,'');loaded=c.split(/\r?\n/).find(x=>x.trim().split(/\s+/).length>=4)?.trim()||c;}const check=new Chess(loaded);fenInput.value=check.fen();status.textContent='Archivo cargado y posición validada. Ya puedes analizarla.';}catch(e){status.textContent='No se pudo leer/validar el archivo: '+e.message;}
  });
- function readConfig(){let c;try{c=JSON.parse(configInput.value.trim());}catch(e){throw Error('El objeto de configuración no es JSON válido. Cópialo completo desde Firebase Console.');}if(!c.apiKey||!c.projectId||!c.appId)throw Error('Faltan apiKey, projectId o appId en la configuración web.');return c;}
+ function readConfig(){let c;try{c=JSON.parse((configInput.value||'').trim()||JSON.stringify(DEFAULT_FIREBASE_CONFIG));}catch(e){throw Error('El objeto de configuración no es JSON válido.');}if(!c.apiKey||!c.projectId||!c.appId)throw Error('Faltan datos en la configuración Firebase.');if(!c.databaseURL)c.databaseURL=DEFAULT_FIREBASE_CONFIG.databaseURL;return c;}
  saveConfig?.addEventListener('click',()=>{try{const c=readConfig();localStorage.setItem('zazuFirebaseWebConfig',JSON.stringify(c));visionModel=null;status.textContent='Configuración Firebase guardada en este navegador. Ahora pulsa «Reconocer piezas de la foto».';}catch(e){status.textContent=e.message;}});
  async function getVisionModel(){if(visionModel)return visionModel;const c=readConfig();localStorage.setItem('zazuFirebaseWebConfig',JSON.stringify(c));const version='12.6.0';const appSdk=await import('https://www.gstatic.com/firebasejs/'+version+'/firebase-app.js');const aiSdk=await import('https://www.gstatic.com/firebasejs/'+version+'/firebase-ai.js');const app=appSdk.initializeApp(c,'zazu-vision-'+c.projectId);const ai=aiSdk.getAI(app,{backend:new aiSdk.GoogleAIBackend()});visionModel=aiSdk.getGenerativeModel(ai,{model:'gemini-3.6-flash',generationConfig:{responseMimeType:'application/json',temperature:0}});return visionModel;}
  function fileAsPart(file){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error('No se pudo leer la imagen.'));reader.onload=()=>resolve({inlineData:{data:String(reader.result).split(',')[1],mimeType:file.type||'image/jpeg'}});reader.readAsDataURL(file);});}
