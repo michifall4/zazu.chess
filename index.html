@@ -533,7 +533,7 @@ const modal=document.getElementById('accountModal');document.querySelectorAll('[
  function randomCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let x='';for(let i=0;i<5;i++)x+=chars[Math.floor(Math.random()*chars.length)];return x}
  async function listenRoom(code,color){
   detach();roomCode=code;window.zazuOnlineRoom={code,color,uid};playerColor=color;flipped=color==='b';
-  gameToken++;game.reset();moveAnnotations=[];analysisQueue=[];selected=null;targets=[];pending=null;thinking=false;evalWhite=null;bestMove=null;
+  game.reset();moveAnnotations=[];analysisQueue=[];selected=null;targets=[];pending=null;thinking=false;evalWhite=null;bestMove=null;
   document.getElementById('promotion').hidden=true;render();
   const stateRef=sdk.ref(db,path(code)+'/state');
   roomUnsub=sdk.onValue(stateRef,snap=>{
